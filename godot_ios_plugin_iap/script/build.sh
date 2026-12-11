@@ -222,8 +222,8 @@ function build_plugin()
 
 	SCHEME=${1:-godot_plugin}
 	PROJECT=${2:-godot_plugin.xcodeproj}
-	OUT=InappReviewPlugin
-	CLASS=InappReviewPlugin
+	OUT=ios-in-app-purchase
+	CLASS=IOSInAppPurchase
 
 	mkdir -p $FRAMEWORKDIR
 	mkdir -p $LIBDIR
