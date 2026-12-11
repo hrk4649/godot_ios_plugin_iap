@@ -22,6 +22,7 @@ do_download_godot=false
 do_generate_headers=false
 do_install_pods=false
 do_build=false
+do_build_visionos=false
 do_create_zip=false
 ignore_unsupported_godot_version=false
 
@@ -52,6 +53,7 @@ function display_help()
 	./script/echocolor.sh -y "	p	remove pods and pod repo trunk"
 	./script/echocolor.sh -y "	P	install pods"
 	./script/echocolor.sh -y "	t	change timeout value for godot build"
+	./script/echocolor.sh -y "	v	build plugin for visionOS (device and simulator)"
 	./script/echocolor.sh -y "	z	create zip archive with given version added to the file name"
 	echo
 	./script/echocolor.sh -Y "Examples:"
@@ -287,6 +289,53 @@ function build_plugin()
 }
 
 
+function build_plugin_visionos()
+{
+	# visionOS: the same static library for the device (xros) and the simulator (xrsimulator), in
+	# $FRAMEWORKDIR/visionos/, which goes into a project's visionos/plugins/ beside this .gdip.
+	SCHEME=${1:-godot_plugin}
+	PROJECT=${2:-godot_plugin.xcodeproj}
+	OUT=ios-in-app-purchase
+	CLASS=IOSInAppPurchase
+	VISIONOS_DIR="$FRAMEWORKDIR/visionos"
+
+	mkdir -p $VISIONOS_DIR
+	mkdir -p $LIBDIR
+
+	for mode in release debug
+	do
+		defines="PluginClass=${CLASS}"
+		if [[ "$mode" == "debug" ]]
+		then
+			defines="DEBUG_ENABLED=1 PluginClass=${CLASS}"
+		fi
+		# `xcodebuild build`, not `archive`: archive builds the device slice whatever -sdk says.
+		for sdk in xros xrsimulator
+		do
+			rm -rf "$LIBDIR/${sdk}_${mode}"
+			xcodebuild build \
+				-project "./$PROJECT" \
+				-scheme $SCHEME \
+				-configuration Release \
+				-sdk $sdk \
+				SUPPORTED_PLATFORMS="xros xrsimulator" \
+				XROS_DEPLOYMENT_TARGET=26.0 \
+				TARGETED_DEVICE_FAMILY=7 \
+				ARCHS=arm64 \
+				ONLY_ACTIVE_ARCH=NO \
+				CONFIGURATION_BUILD_DIR="$(pwd)/$LIBDIR/${sdk}_${mode}" \
+				GCC_PREPROCESSOR_DEFINITIONS="$defines"
+			mv $LIBDIR/${sdk}_${mode}/lib${SCHEME}.a $LIBDIR/${sdk}_${mode}/${OUT}.a
+		done
+		rm -rf $VISIONOS_DIR/${OUT}.${mode}.xcframework
+		xcodebuild -create-xcframework \
+			-library "$LIBDIR/xros_${mode}/${OUT}.a" \
+			-library "$LIBDIR/xrsimulator_${mode}/${OUT}.a" \
+			-output "$VISIONOS_DIR/${OUT}.${mode}.xcframework"
+	done
+}
+
+
 function create_zip_archive()
 {
 	if [[ ! -f "./godot/GODOT_VERSION" ]]
@@ -343,7 +392,7 @@ function create_zip_archive()
 }
 
 
-while getopts "aA:bcgG:hHipPt:z:" option; do
+while getopts "aA:bcgG:hHipPt:vz:" option; do
 	case $option in
 		h)
 			display_help
@@ -396,6 +445,9 @@ while getopts "aA:bcgG:hHipPt:z:" option; do
 			else
 				BUILD_TIMEOUT=$OPTARG
 			fi
+			;;
+		v)
+			do_build_visionos=true
 			;;
 		z)
 			if ! [[ -z $OPTARG ]]
@@ -464,6 +516,11 @@ fi
 if [[ "$do_build" == true ]]
 then
 	build_plugin
+fi
+
+if [[ "$do_build_visionos" == true ]]
+then
+	build_plugin_visionos
 fi
 
 if [[ "$do_create_zip" == true ]]

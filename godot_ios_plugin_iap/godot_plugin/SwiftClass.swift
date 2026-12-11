@@ -1,5 +1,8 @@
 import Foundation
 import StoreKit
+#if os(visionOS)
+import UIKit
+#endif
 
 @available(iOS 15.0, *)
 @objcMembers public class SwiftClass: NSObject {
@@ -158,6 +161,23 @@ import StoreKit
         ]
     }
 
+    /// Buys the product. visionOS has no purchase(options:): the confirmation sheet needs the scene
+    /// it shows in, the app's active window scene.
+    private static func purchase(_ product: Product) async throws -> Product.PurchaseResult {
+        #if os(visionOS)
+        let scene: UIScene? = await MainActor.run {
+            let scenes = UIApplication.shared.connectedScenes
+            return scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
+        }
+        guard let scene else {
+            throw StoreKitError.unknown
+        }
+        return try await product.purchase(confirmIn: scene)
+        #else
+        return try await product.purchase()
+        #endif
+    }
+
     static func requestPurchase(data: NSDictionary) -> Int {
         print("requestPurchase")
         if data.object(forKey: "productID") == nil {
@@ -185,7 +205,7 @@ import StoreKit
                 }
                 let product = products[0]
                 let result: Product.PurchaseResult =
-                    try await product.purchase()
+                    try await purchase(product)
                 print("requestPurchase:purchase:\(result)")
                 switch result {
                 case .success(let verificationResult):

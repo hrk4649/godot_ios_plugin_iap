@@ -11,6 +11,7 @@ This plugin uses Storekit in Swift.
 - Build the plugin from source code
 - How to use
 - macOS
+- visionOS
 - Bug report
 - Acknowledgements
 - License
@@ -22,6 +23,7 @@ This plugin uses Storekit in Swift.
 - Request current entitlements (purchased item lists)
 - Receive actions outside of the app and send them as purchase responses
 - macOS too: the same StoreKit code as a GDExtension with the same singleton and requests (see "macOS")
+- visionOS too: the same plugin built for the visionOS device and simulator (see "visionOS")
 
 ## Export the project and run it on the device
 
@@ -369,6 +371,24 @@ extension has no library for them.
 A Mac app reaches the App Store sandbox when it is signed for development (Apple Development) with the bundle ID of
 an app whose in-app purchases are set up in App Store Connect. Sign in to a sandbox Apple Account in System Settings,
 App Store, Sandbox Account (or when the purchase asks), then run the exported app.
+
+## visionOS
+
+Godot's visionOS export reads Apple embedded plugins from `res://visionos/plugins/`, the way the iOS export reads
+`res://ios/plugins/`. The same Swift and Objective-C++ sources build for visionOS (device and simulator); the one
+difference is the purchase itself: visionOS has no `Product.purchase(options:)`, so the plugin calls
+`purchase(confirmIn:)` with the app's active window scene.
+
+```bash
+% cd godot_ios_plugin_iap
+# Godot headers as for iOS (script/build.sh -G 4.8 -H), then:
+% script/build.sh -v
+```
+
+`-v` writes `bin/framework/visionos/ios-in-app-purchase.{release,debug}.xcframework` (slices `xros-arm64` and
+`xros-arm64-simulator`). Copy them with `ios-in-app-purchase.gdip` into your project's
+`visionos/plugins/ios-in-app-purchase/` and turn on `Ios In App Purchase` under `Plugins` in the visionOS export preset.
+The singleton and the requests are the same as on iOS.
 
 ## Bug report
 
