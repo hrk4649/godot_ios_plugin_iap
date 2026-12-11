@@ -1,0 +1,10 @@
+[configuration]
+
+entry_symbol = "ios_in_app_purchase_macos_init"
+compatibility_minimum = "4.5"
+reloadable = false
+
+[libraries]
+
+macos.debug = "res://addons/ios_in_app_purchase_macos/bin/libios_in_app_purchase.macos.dylib"
+macos.release = "res://addons/ios_in_app_purchase_macos/bin/libios_in_app_purchase.macos.dylib"

@@ -10,6 +10,7 @@ This plugin uses Storekit in Swift.
 - Export and start the project on the device
 - Build the plugin from source code
 - How to use
+- macOS
 - Bug report
 - Acknowledgements
 - License
@@ -20,6 +21,7 @@ This plugin uses Storekit in Swift.
 - Request purchase a product
 - Request current entitlements (purchased item lists)
 - Receive actions outside of the app and send them as purchase responses
+- macOS too: the same StoreKit code as a GDExtension with the same singleton and requests (see "macOS")
 
 ## Export the project and run it on the device
 
@@ -329,6 +331,44 @@ func _on_button_app_store_sync_pressed() -> void:
 		# appStoreSync restores purchase
 		print(singleton.request("appStoreSync", {}))
 ```
+
+## macOS
+
+StoreKit 2 is the same on macOS (12 and later), so the plugin's Swift code (`godot_plugin/SwiftClass.swift`) also
+runs in a macOS game. Godot loads no iOS-style plugin on macOS; there the plugin is a GDExtension in `macos/`, built
+with [godot-cpp](https://github.com/godotengine/godot-cpp) from the same Swift file. It registers the same engine
+singleton, `IOSInAppPurchase`, with the same `request` method and `response` signal, so one script serves both
+platforms, for example an app sold on iOS and macOS with one App Store Connect record and universal purchases:
+
+```gdscript
+if OS.get_name() in ["iOS", "macOS"] and Engine.has_singleton("IOSInAppPurchase"):
+    var store = Engine.get_singleton("IOSInAppPurchase")
+    store.response.connect(_on_response)
+    store.request("products", {"productIDs": ["com.example.full_version"]})
+```
+
+On macOS the `response` signal is emitted on the main thread (deferred to the end of the frame): StoreKit answers
+on its own threads.
+
+### Build
+
+Needs Xcode and scons (godot-cpp is fetched once, tag `godot-4.5-stable`, so the extension works in Godot 4.5 and
+later):
+
+```bash
+% macos/build.sh
+```
+
+It writes a universal (arm64 and x86_64) `macos/addon/ios_in_app_purchase_macos/bin/libios_in_app_purchase.macos.dylib`
+for macOS 12 and later. Copy `macos/addon/ios_in_app_purchase_macos` into your project's `addons/`. Exclude that
+folder (`addons/ios_in_app_purchase_macos/*`) from the export presets of other platforms, or they warn that the
+extension has no library for them.
+
+### Test
+
+A Mac app reaches the App Store sandbox when it is signed for development (Apple Development) with the bundle ID of
+an app whose in-app purchases are set up in App Store Connect. Sign in to a sandbox Apple Account in System Settings,
+App Store, Sandbox Account (or when the purchase asks), then run the exported app.
 
 ## Bug report
 
