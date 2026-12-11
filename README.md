@@ -54,14 +54,14 @@ image 2
 
 The build steps are confirmed in the following environments.
 
-- Godot: 4.7
-- macOS: Tahoe 26.5.1
-- Xcode: 26.5
+- Godot: 4.8
+- macOS: Golden Gate 27.2.1
+- Xcode: 27.2
     - Xcode minimum Deployment Target for iOS is 15
-- scons: v4.10.1
+- scons: v4.11.1
 	- scons is used to generate Godot header files
 - python: 3.12.2
-- iPhone: iPhone SE, iOS 26.5
+- iPhone: iPhone SE, iOS 27.2.1
 
 There are build steps.
 
