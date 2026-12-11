@@ -21,6 +21,7 @@ static void initialize_module(ModuleInitializationLevel p_level) {
 	}
 	GDREGISTER_CLASS(InAppPurchaseMacOS);
 	plugin = memnew(InAppPurchaseMacOS);
+	plugin->connect_store();
 	Engine::get_singleton()->register_singleton(SINGLETON_NAME, plugin);
 }
 

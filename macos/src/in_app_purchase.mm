@@ -138,10 +138,13 @@ void InAppPurchaseMacOS::_bind_methods() {
 			PropertyInfo(Variant::DICTIONARY, "data")));
 }
 
-InAppPurchaseMacOS::InAppPurchaseMacOS() {
+static uint64_t connected_instance = 0;
+
+void InAppPurchaseMacOS::connect_store() {
 	// StoreKit answers on its own tasks' threads; the signal is emitted on the main thread, at
 	// the end of the frame, so the game's handlers run as they do for any other signal.
 	const uint64_t instance_id = get_instance_id();
+	connected_instance = instance_id;
 	[SwiftClass shared].callback = ^(NSString *responseName, NSDictionary *data) {
 		String name = from_nsstring(responseName);
 		Dictionary dict = from_nsdictionary(data);
@@ -152,8 +155,14 @@ InAppPurchaseMacOS::InAppPurchaseMacOS() {
 	};
 }
 
+InAppPurchaseMacOS::InAppPurchaseMacOS() {
+}
+
 InAppPurchaseMacOS::~InAppPurchaseMacOS() {
-	[SwiftClass shared].callback = nil;
+	if (connected_instance == get_instance_id()) {
+		connected_instance = 0;
+		[SwiftClass shared].callback = nil;
+	}
 }
 
 int InAppPurchaseMacOS::request(const String &p_name, const Dictionary &p_data) {

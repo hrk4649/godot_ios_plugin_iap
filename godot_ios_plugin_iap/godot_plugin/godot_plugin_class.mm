@@ -166,21 +166,29 @@ void PluginClass::_bind_methods() {
     
 }
 
-PluginClass::PluginClass() {
-    NSLog(@"initialize object");
-    // set callback
+static PluginClass *connected_instance = NULL;
+
+void PluginClass::connect_store() {
+    connected_instance = this;
+    PluginClass *target = this;
     ResponseCallback cb = ^(NSString *responseName, NSDictionary *data) {
-        NSLog(@"in the callback");
         String cResName = from_nsstring(responseName);
         Dictionary cData = from_nsdictionary(data);
-        emit_signal("response", cResName, cData);
+        target->emit_signal("response", cResName, cData);
     };
     [SwiftClass shared].callback = cb;
 }
 
+PluginClass::PluginClass() {
+    NSLog(@"initialize object");
+}
+
 PluginClass::~PluginClass() {
     NSLog(@"deinitialize object");
-    [SwiftClass shared].callback = nil;
+    if (connected_instance == this) {
+        connected_instance = NULL;
+        [SwiftClass shared].callback = nil;
+    }
 }
 
 

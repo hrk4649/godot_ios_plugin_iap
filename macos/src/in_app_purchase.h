@@ -18,6 +18,10 @@ protected:
 public:
 	int request(const godot::String &p_name, const godot::Dictionary &p_data);
 
+	// Makes this instance (the singleton) the one StoreKit's answers go to. Only one can be: Godot also makes
+	// instances of its own (for default values and docs), which must not take the answers away or clear them.
+	void connect_store();
+
 	InAppPurchaseMacOS();
 	~InAppPurchaseMacOS();
 };
