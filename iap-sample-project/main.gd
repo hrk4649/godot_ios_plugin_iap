@@ -16,6 +16,9 @@ var coin := 0
 
 var previous_transaction_ids : Array[String] = []
 
+
+var corresponding_product_id : Dictionary = {}
+
 func _ready() -> void:
 	print("_ready")
 	if !Engine.has_singleton("IOSInAppPurchase"):
@@ -27,8 +30,14 @@ func _ready() -> void:
 	singleton = Engine.get_singleton("IOSInAppPurchase")
 	# connect response signal with the callback method.
 	# It should be done before calling startUpdateTask to receive
-	# purchase responses occured outside of the app.
+	# purchase responses occurred outside of the app.
 	singleton.response.connect(_receive_response)
+
+	# set autoFinish to false when having the feature "ios_iap_need_finish" 
+	if OS.has_feature("ios_iap_need_finish"):
+		print("setAutoFinish:%s" % 
+			singleton.request("setAutoFinish", {"autoFinish":false}))
+
 	# start update task to receive update outside of the app
 	print("startUpdateTask:%s" % singleton.request("startUpdateTask", {}))
 
@@ -68,6 +77,11 @@ func _receive_response(response_name:String, data:Dictionary) -> void:
 			call_deferred("handle_transaction", data)
 		"transactionCurrentEntitlements":
 			call_deferred("handle_transaction", data)
+		"finishTransaction":
+			var result = data["result"]
+			var transaction_id = data["transactionID"]
+			print("finishTransaction: transactionID: %s result: %s" %
+				[transaction_id, result])
 
 func item_purchased(data) -> void:
 	# When purchasing a consumable item, 
@@ -78,7 +92,8 @@ func item_purchased(data) -> void:
 	# {
 	#     "request": "purchase",
 	#     "result": "success",
-	#     "productID": "xxxxxxxx",
+	#     "productID": "XXXXXXXX",
+	#     "transactionID": "XXXXXXXXXXXXXXXX",
 	#     "purchasedQuantity": "1"
 	#     "productType": "Consumable",
 	#     "json": "{
@@ -105,12 +120,26 @@ func item_purchased(data) -> void:
 	#     "revocationDate": "",  // revoked purchase has "revocationDate"
 	# }
 	print("item_purchased:%s" % data)
-	var json = JSON.parse_string(data["json"])
-	var transaction_id = json["transactionId"]
 
+	# transactionID can be taken directly from data
+	var transaction_id = data["transactionID"]
+	var product_id = data["productID"]
+	corresponding_product_id[transaction_id] = product_id
+
+	if OS.has_feature("ios_iap_need_finish"):
+		update_coin(transaction_id)
+		call_deferred("request_finish_transaction", transaction_id)
+	else:
+		update_coin(transaction_id)
+
+func request_finish_transaction(transaction_id:String) -> void:
+	singleton.request("finishTransaction", {"transactionID":transaction_id})
+
+func update_coin(transaction_id:String)-> void:
 	# prevent from handling the same transaction twice
 	if !previous_transaction_ids.has(transaction_id):
-		match data["productID"]:
+		var product_id = corresponding_product_id[transaction_id]
+		match product_id:
 			"dummy_consumable001":
 				coin = coin + 10
 			"dummy_consumable002":
