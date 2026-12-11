@@ -8,6 +8,7 @@ PluginClass *plugin;
 
 void ios_in_app_purchase_init() {
     plugin = memnew(PluginClass);
+    plugin->connect_store();
     Engine::get_singleton()->add_singleton(Engine::Singleton("IOSInAppPurchase", plugin));
 }
 
