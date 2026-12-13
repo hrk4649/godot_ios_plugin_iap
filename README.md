@@ -67,7 +67,8 @@ There are build steps.
 
 - Generate Godot header files
 - Generate plugin's static library
-- Copy it into your Godot project
+- Copy the plugin into your Godot project
+- Make the plugin zip file
 
 ### Generate Godot header files
 
@@ -87,12 +88,56 @@ There are build steps.
 % ./generate_static_library.sh
 ```
 
-### Copy it into your Godot project
+### Copy the plugin into your Godot project
 
-run ```copy_plugin.sh``` to copy files of the plugin.
+Run ```copy_plugin.sh``` to copy the plugin files into your godot project.
 
 ```bash
 % ./copy_plugin.sh ../your_godot_project
+```
+
+### Make the plugin zip file
+
+Run script ```archive_plugin.sh``` to make the plugin zip file.
+The directory ```archive``` and the zip file ```archive/ios-in-app-purchase.zip``` are created.
+
+The script checks the ```archive``` directory and stops the process if the directory exists.
+Remove the ```archive``` before running the script.
+
+
+```bash
+% ./archive_plugin.sh        
+PLUGIN_NAME ios-in-app-purchase
+XCF_REL bin/ios-in-app-purchase.release.xcframework
+XCF_DBG bin/ios-in-app-purchase.debug.xcframework
+GDIP_FILE ios-in-app-purchase.gdip
+ARCHIVE_DIR archive
+IOS_DIR ios
+PLUGIN_DIR archive/ios/plugins/ios-in-app-purchase
+PLUGIN_LICENSE archive/ios/plugins/ios-in-app-purchase/LICENSE
+mkdir archive/ios/plugins/ios-in-app-purchase
+copy bin/ios-in-app-purchase.release.xcframework to archive/ios/plugins/ios-in-app-purchase
+copy bin/ios-in-app-purchase.debug.xcframework to archive/ios/plugins/ios-in-app-purchase
+copy ios-in-app-purchase.gdip to archive/ios/plugins/ios-in-app-purchase
+copy ../LICENSE to archive/ios/plugins/ios-in-app-purchase/LICENSE
+make zip file archive/ios-in-app-purchase.zip
+  adding: ios/ (stored 0%)
+  adding: ios/plugins/ (stored 0%)
+  adding: ios/plugins/ios-in-app-purchase/ (stored 0%)
+  adding: ios/plugins/ios-in-app-purchase/LICENSE (deflated 41%)
+  adding: ios/plugins/ios-in-app-purchase/ios-in-app-purchase.debug.xcframework/ (stored 0%)
+  adding: ios/plugins/ios-in-app-purchase/ios-in-app-purchase.debug.xcframework/ios-arm64_x86_64-simulator/ (stored 0%)
+  adding: ios/plugins/ios-in-app-purchase/ios-in-app-purchase.debug.xcframework/ios-arm64_x86_64-simulator/ios-in-app-purchase.a (deflated 71%)
+  adding: ios/plugins/ios-in-app-purchase/ios-in-app-purchase.debug.xcframework/ios-arm64/ (stored 0%)
+  adding: ios/plugins/ios-in-app-purchase/ios-in-app-purchase.debug.xcframework/ios-arm64/ios-in-app-purchase.a (deflated 71%)
+  adding: ios/plugins/ios-in-app-purchase/ios-in-app-purchase.debug.xcframework/Info.plist (deflated 67%)
+  adding: ios/plugins/ios-in-app-purchase/ios-in-app-purchase.gdip (deflated 41%)
+  adding: ios/plugins/ios-in-app-purchase/ios-in-app-purchase.release.xcframework/ (stored 0%)
+  adding: ios/plugins/ios-in-app-purchase/ios-in-app-purchase.release.xcframework/ios-arm64_x86_64-simulator/ (stored 0%)
+  adding: ios/plugins/ios-in-app-purchase/ios-in-app-purchase.release.xcframework/ios-arm64_x86_64-simulator/ios-in-app-purchase.a (deflated 71%)
+  adding: ios/plugins/ios-in-app-purchase/ios-in-app-purchase.release.xcframework/ios-arm64/ (stored 0%)
+  adding: ios/plugins/ios-in-app-purchase/ios-in-app-purchase.release.xcframework/ios-arm64/ios-in-app-purchase.a (deflated 71%)
+  adding: ios/plugins/ios-in-app-purchase/ios-in-app-purchase.release.xcframework/Info.plist (deflated 67%)
 ```
 
 ## How to use the plugin
