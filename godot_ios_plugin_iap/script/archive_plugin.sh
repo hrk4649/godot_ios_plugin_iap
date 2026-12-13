@@ -54,7 +54,7 @@ echo copy $GDIP_FILE to $PLUGIN_DIR
 cp $GDIP_FILE $PLUGIN_DIR
 echo copy $LICENSE_FILE to $PLUGIN_LICENSE
 cp $LICENSE_FILE $PLUGIN_LICENSE
-echo make zip file
+echo make zip file "$ARCHIVE_DIR/$ZIP_FILE"
 pushd $ARCHIVE_DIR
 zip $ZIP_FILE -r $IOS_DIR
 popd
