@@ -54,20 +54,21 @@ image 2
 
 The build steps are confirmed in the following environments.
 
-- Godot: 4.7
-- macOS: Tahoe 26.5.1
-- Xcode: 26.5
+- Godot: 4.8
+- macOS: Golden Gate 27.2.1
+- Xcode: 27.2
     - Xcode minimum Deployment Target for iOS is 15
-- scons: v4.10.1
+- scons: v4.11.1
 	- scons is used to generate Godot header files
 - python: 3.12.2
-- iPhone: iPhone SE, iOS 26.5
+- iPhone: iPhone SE, iOS 27.2.1
 
 There are build steps.
 
 - Generate Godot header files
 - Generate plugin's static library
-- Copy it into your Godot project
+- Copy the plugin into your Godot project
+- Make the plugin zip file
 
 ### Generate Godot header files
 
@@ -76,7 +77,7 @@ There are build steps.
 # Clean godot directory
 % script/build.sh -g
 # Download specified godot version
-% script/build.sh -G 4.7
+% script/build.sh -G 4.8
 # Generate godot header. In this case, it waits 600 seconds, assuming that the build process would be finished 
 % script/build.sh -Ht 600
 ```
@@ -87,12 +88,56 @@ There are build steps.
 % ./generate_static_library.sh
 ```
 
-### Copy it into your Godot project
+### Copy the plugin into your Godot project
 
-run ```copy_plugin.sh``` to copy files of the plugin.
+Run ```copy_plugin.sh``` to copy the plugin files into your godot project.
 
 ```bash
 % ./copy_plugin.sh ../your_godot_project
+```
+
+### Make the plugin zip file
+
+Run script ```archive_plugin.sh``` to make the plugin zip file.
+The directory ```archive``` and the zip file ```archive/ios-in-app-purchase.zip``` are created.
+
+The script checks the ```archive``` directory and stops the process if the directory exists.
+Remove the ```archive``` before running the script.
+
+
+```bash
+% ./archive_plugin.sh        
+PLUGIN_NAME ios-in-app-purchase
+XCF_REL bin/ios-in-app-purchase.release.xcframework
+XCF_DBG bin/ios-in-app-purchase.debug.xcframework
+GDIP_FILE ios-in-app-purchase.gdip
+ARCHIVE_DIR archive
+IOS_DIR ios
+PLUGIN_DIR archive/ios/plugins/ios-in-app-purchase
+PLUGIN_LICENSE archive/ios/plugins/ios-in-app-purchase/LICENSE
+mkdir archive/ios/plugins/ios-in-app-purchase
+copy bin/ios-in-app-purchase.release.xcframework to archive/ios/plugins/ios-in-app-purchase
+copy bin/ios-in-app-purchase.debug.xcframework to archive/ios/plugins/ios-in-app-purchase
+copy ios-in-app-purchase.gdip to archive/ios/plugins/ios-in-app-purchase
+copy ../LICENSE to archive/ios/plugins/ios-in-app-purchase/LICENSE
+make zip file archive/ios-in-app-purchase.zip
+  adding: ios/ (stored 0%)
+  adding: ios/plugins/ (stored 0%)
+  adding: ios/plugins/ios-in-app-purchase/ (stored 0%)
+  adding: ios/plugins/ios-in-app-purchase/LICENSE (deflated 41%)
+  adding: ios/plugins/ios-in-app-purchase/ios-in-app-purchase.debug.xcframework/ (stored 0%)
+  adding: ios/plugins/ios-in-app-purchase/ios-in-app-purchase.debug.xcframework/ios-arm64_x86_64-simulator/ (stored 0%)
+  adding: ios/plugins/ios-in-app-purchase/ios-in-app-purchase.debug.xcframework/ios-arm64_x86_64-simulator/ios-in-app-purchase.a (deflated 71%)
+  adding: ios/plugins/ios-in-app-purchase/ios-in-app-purchase.debug.xcframework/ios-arm64/ (stored 0%)
+  adding: ios/plugins/ios-in-app-purchase/ios-in-app-purchase.debug.xcframework/ios-arm64/ios-in-app-purchase.a (deflated 71%)
+  adding: ios/plugins/ios-in-app-purchase/ios-in-app-purchase.debug.xcframework/Info.plist (deflated 67%)
+  adding: ios/plugins/ios-in-app-purchase/ios-in-app-purchase.gdip (deflated 41%)
+  adding: ios/plugins/ios-in-app-purchase/ios-in-app-purchase.release.xcframework/ (stored 0%)
+  adding: ios/plugins/ios-in-app-purchase/ios-in-app-purchase.release.xcframework/ios-arm64_x86_64-simulator/ (stored 0%)
+  adding: ios/plugins/ios-in-app-purchase/ios-in-app-purchase.release.xcframework/ios-arm64_x86_64-simulator/ios-in-app-purchase.a (deflated 71%)
+  adding: ios/plugins/ios-in-app-purchase/ios-in-app-purchase.release.xcframework/ios-arm64/ (stored 0%)
+  adding: ios/plugins/ios-in-app-purchase/ios-in-app-purchase.release.xcframework/ios-arm64/ios-in-app-purchase.a (deflated 71%)
+  adding: ios/plugins/ios-in-app-purchase/ios-in-app-purchase.release.xcframework/Info.plist (deflated 67%)
 ```
 
 ## How to use the plugin
@@ -156,6 +201,18 @@ The list shows what each request does and what information is returned in respon
 
 The following code is from the sample project.
 
+Here's a few points to check:
+
+- If you try `finishTransaction`, use export preset `iOS (ios_iap_need_finish)` which declares feature `ios_iap_need_finish`.
+- There is a case that plural `purchase` responses having the same transactionID come back. 
+	- It may be reproduced by delaying tapping `OK` button on `You're all set` dialog.
+	- If the item is consumable, you need to check transactionID to prevent from handling the same transaction again. 
+
+Note:
+
+- The sample project contains only the minimum functionality required to verify the plugin's operation.
+- A production version of your application may require more rigorous transaction management.
+
 iap-sample-project/main.gd
 ```
 extends Control
@@ -163,10 +220,21 @@ extends Control
 var ItemButton = preload("res://item_button.tscn")
 var ItemLabel = preload("res://item_label.tscn")
 
-@onready var container_purchase_items = $VBoxContainer/PurchaseItems
-@onready var container_purchased_items = $VBoxContainer/PurchasedItems
+@onready var container_purchase_items = $"Available Items/PurchaseItems"
+@onready var container_purchased_items = $"Purchased Items/PurchasedItems"	
+@onready var container_transactions = $Transactions/Transactions
+
+@onready var label_coin = $"Available Items/LabelCoin"
 
 var singleton
+
+# number of coin increases after purchasing consumable items
+var coin := 0
+
+var previous_transaction_ids : Array[String] = []
+
+
+var corresponding_product_id : Dictionary = {}
 
 func _ready() -> void:
 	print("_ready")
@@ -175,28 +243,29 @@ func _ready() -> void:
 		return
 
 	print("IOSInAppPurchase is found")
-
 	# get the singleton
 	singleton = Engine.get_singleton("IOSInAppPurchase")
-
 	# connect response signal with the callback method.
 	# It should be done before calling startUpdateTask to receive
-	# purchase responses occured outside of the app.
+	# purchase responses occurred outside of the app.
 	singleton.response.connect(_receive_response)
+
+	# set autoFinish to false when having the feature "ios_iap_need_finish" 
+	if OS.has_feature("ios_iap_need_finish"):
+		print("setAutoFinish:%s" % 
+			singleton.request("setAutoFinish", {"autoFinish":false}))
 
 	# start update task to receive update outside of the app
 	print("startUpdateTask:%s" % singleton.request("startUpdateTask", {}))
 
 	call_products()
 
-	print("transactionCurrentEntitlements:%s" % 
-		singleton.request("transactionCurrentEntitlements", {}))
-
 func call_products() -> void:
 	# get product list
 	var product_data = {
 		"productIDs":[
 			"dummy_consumable001", 
+			"dummy_consumable002",
 			"dummy_non_consumable001",
 			"okinawa.flat_e.iap_demo_project.sg1.premium",
 			"okinawa.flat_e.iap_demo_project.sg1.standard",
@@ -221,34 +290,90 @@ func _receive_response(response_name:String, data:Dictionary) -> void:
 				call_deferred("item_purchased", data)
 		"purchasedProducts":
 			call_deferred("handle_purchased_products", data)
+		"transactionAll":
+			call_deferred("handle_transaction", data)
 		"transactionCurrentEntitlements":
-			call_deferred("handle_transaction_current_entitlements", data)
+			call_deferred("handle_transaction", data)
+		"finishTransaction":
+			var result = data["result"]
+			var transaction_id = data["transactionID"]
+			print("finishTransaction: transactionID: %s result: %s" %
+				[transaction_id, result])
 
 func item_purchased(data) -> void:
 	# When purchasing a consumable item, 
 	# increasing number of item in your app may be needed
 
 	# response of purchase is like:
+	# * the "json" value is edited with new lines for explanation
 	# {
 	#     "request": "purchase",
 	#     "result": "success",
-	#     "productID": "xxxxxxxx",
+	#     "productID": "XXXXXXXX",
+	#     "transactionID": "XXXXXXXXXXXXXXXX",
 	#     "purchasedQuantity": "1"
 	#     "productType": "Consumable",
-	#     "json": "{ ... }",
-	#     "jwsRepresentation": "...",
+	#     "json": "{
+	#               \"transactionId\":\"2000001155360290\",
+	#               \"originalTransactionId\":\"2000001155360290\",
+	#               \"bundleId\":\"okinawa.flat-e.iap-demo-project\",
+	#               \"productId\":\"dummy_consumable001\",
+	#               \"purchaseDate\":1776412904000,
+	#               \"originalPurchaseDate\":1776412904000,
+	#               \"quantity\":1,
+	#               \"type\":\"Consumable\",
+	#               \"deviceVerification\":\"XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX\",
+	#               \"deviceVerificationNonce\":\"d6a19945-6c82-431f-a14c-8d2953b9bee1\",
+	#               \"inAppOwnershipType\":\"PURCHASED\",
+	#               \"signedDate\":1776412904222,
+	#               \"environment\":\"Sandbox\",
+	#               \"transactionReason\":\"PURCHASE\",
+	#               \"storefront\":\"JPN\",
+	#               \"storefrontId\":\"143462\",
+	#               \"price\":100000,
+	#               \"currency\":\"JPY\",
+	#               \"appTransactionId\":\"704407022484307126\"
+	#     }",
 	#     "revocationDate": "",  // revoked purchase has "revocationDate"
 	# }
-
 	print("item_purchased:%s" % data)
-	print("transactionCurrentEntitlements:%s" % 
-		singleton.request("transactionCurrentEntitlements", {}))
+
+	# transactionID can be taken directly from data
+	var transaction_id = data["transactionID"]
+	var product_id = data["productID"]
+	corresponding_product_id[transaction_id] = product_id
+
+	if OS.has_feature("ios_iap_need_finish"):
+		update_coin(transaction_id)
+		call_deferred("request_finish_transaction", transaction_id)
+	else:
+		update_coin(transaction_id)
+
+func request_finish_transaction(transaction_id:String) -> void:
+	singleton.request("finishTransaction", {"transactionID":transaction_id})
+
+func update_coin(transaction_id:String)-> void:
+	# prevent from handling the same transaction again
+	if !previous_transaction_ids.has(transaction_id):
+		var product_id = corresponding_product_id[transaction_id]
+		match product_id:
+			"dummy_consumable001":
+				coin = coin + 10
+			"dummy_consumable002":
+				coin = coin + 20
+			_:
+				pass
+		label_coin.text = "Coin:%s" % coin
+
+	# keep transaction_id
+	previous_transaction_ids.push_back(transaction_id)
 
 func update_product_list(data) -> void:
 	for child in container_purchase_items.get_children():
 		container_purchase_items.remove_child(child)
 
 	var products = data["products"]
+	products.sort(func(a, b): return a["id"] < b["id"])
 	for product in products:
 		var button = ItemButton.instantiate()
 		container_purchase_items.add_child(button)
@@ -275,8 +400,8 @@ func handle_purchased_products(data) -> void:
 		container_purchased_items.add_child(label)
 		label.text = product_id
 
-func handle_transaction_current_entitlements(data) -> void:
-	# response of transactionCurrentEntitlements is like:
+func handle_transaction(data) -> void:
+	# response of transactionCurrentEntitlements and transactionAll is like:
 	# {
 	#     "transactions": [
 	#         {
@@ -288,7 +413,6 @@ func handle_transaction_current_entitlements(data) -> void:
 	#             "purchasedQuantity": "1",
 	#             "originalPurchaseDate": "2025-04-21 06:58:55",
 	#             "json": "{...}",
-	#             "jwsRepresentation": "...",
 	#             "isUpgraded": "false",
 	#             "purchaseDate": "2025-04-21 06:58:55",
 	#             "originalID": "2000000902286324",
@@ -299,25 +423,25 @@ func handle_transaction_current_entitlements(data) -> void:
 	#     "request": "transactionCurrentEntitlements"
 	# }
 
-	for child in container_purchased_items.get_children():
-		container_purchased_items.remove_child(child)
+	for child in container_transactions.get_children():
+		container_transactions.remove_child(child)
 	var transactions = data["transactions"]
 	for transaction in transactions:
 		var label = ItemLabel.instantiate()
-		container_purchased_items.add_child(label)
+		container_transactions.add_child(label)
 		label.text = "PRODUCT_ID:%s EXPIRATION_DATE:%s" % [
 			transaction["productID"], 
 			transaction["expirationDate"]
 		]
 
-func _on_button_purchased_item_pressed() -> void:
-	if singleton:
-		print(singleton.request("transactionCurrentEntitlements", {}))
-
-func _on_button_transaction_history_pressed() -> void:
+func _on_button_transaction_all_pressed() -> void:
 	if singleton:
 		# transactionAll gets all transaction
 		print(singleton.request("transactionAll", {}))
+
+func _on_button_transaction_current_entitlements_pressed() -> void:
+	if singleton:
+		print(singleton.request("transactionCurrentEntitlements", {}))
 
 func _on_button_proceed_unfinished_pressed() -> void:
 	if singleton:
@@ -328,6 +452,14 @@ func _on_button_app_store_sync_pressed() -> void:
 	if singleton:
 		# appStoreSync restores purchase
 		print(singleton.request("appStoreSync", {}))
+
+func _on_button_purchased_item_pressed() -> void:
+	if singleton:
+		print(singleton.request("purchasedProducts", {}))
+
+func _on_button_clear_pressed() -> void:
+	for child in container_transactions.get_children():
+		container_transactions.remove_child(child)
 ```
 
 ## Bug report
@@ -350,7 +482,7 @@ Thank you [DrMoriarty](https://github.com/DrMoriarty) and [cengiz-pz](https://gi
 ```
 MIT License
 
-Copyright (c) 2025-2026 Hiroki Taira
+Copyright (c) 2025-2026 Hiroki Taira and contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

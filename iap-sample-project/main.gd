@@ -136,7 +136,7 @@ func request_finish_transaction(transaction_id:String) -> void:
 	singleton.request("finishTransaction", {"transactionID":transaction_id})
 
 func update_coin(transaction_id:String)-> void:
-	# prevent from handling the same transaction twice
+	# prevent from handling the same transaction again
 	if !previous_transaction_ids.has(transaction_id):
 		var product_id = corresponding_product_id[transaction_id]
 		match product_id:
