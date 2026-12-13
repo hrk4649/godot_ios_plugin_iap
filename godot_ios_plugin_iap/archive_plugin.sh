@@ -55,6 +55,7 @@ cp $GDIP_FILE $PLUGIN_DIR
 echo copy $LICENSE_FILE to $PLUGIN_LICENSE
 cp $LICENSE_FILE $PLUGIN_LICENSE
 echo make zip file "$ARCHIVE_DIR/$ZIP_FILE"
-pushd $ARCHIVE_DIR
-zip $ZIP_FILE -r $IOS_DIR
-popd
+if ! (cd "$ARCHIVE_DIR" && zip -r "$ZIP_FILE" "$IOS_DIR"); then
+    echo "Failed to create archive" >&2
+    exit 1
+fi
